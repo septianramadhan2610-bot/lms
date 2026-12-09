@@ -1,0 +1,504 @@
+.guru-shell {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 210px 1fr;
+    background: #f4f6fb;
+    color: #1d2939;
+    font-family: Arial, Helvetica, sans-serif
+}
+
+.guru-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    background: #fff;
+    border-right: 1px solid #e7eaf0;
+    padding: 18px 14px 16px;
+    display: flex;
+    flex-direction: column
+}
+
+.guru-brand {
+    height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px
+}
+
+.guru-brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #155eef;
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800
+}
+
+.guru-brand strong {
+    display: block;
+    font-size: 15px
+}
+
+.guru-brand small {
+    display: block;
+    color: #98a2b3;
+    font-size: 10px;
+    margin-top: 2px
+}
+
+.guru-nav {
+    margin-top: 20px;
+    display: grid;
+    gap: 7px
+}
+
+.guru-nav button {
+    border: 0;
+    background: transparent;
+    color: #667085;
+    border-radius: 8px;
+    height: 44px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left
+}
+
+.guru-nav button.active {
+    background: #155eef;
+    color: #fff
+}
+
+.guru-nav .symbol {
+    width: 18px;
+    text-align: center;
+    font-size: 16px
+}
+
+.guru-sidebar-bottom {
+    margin-top: auto
+}
+
+.guru-user-mini {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border-radius: 8px;
+    padding: 10px 8px;
+    background: #f8fafc;
+    margin-bottom: 8px
+}
+
+.guru-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #dbe7ff;
+    color: #155eef;
+    display: grid;
+    place-items: center;
+    font-weight: 700
+}
+
+.guru-user-mini strong {
+    display: block;
+    font-size: 12px
+}
+
+.guru-user-mini small {
+    display: block;
+    color: #98a2b3;
+    font-size: 10px
+}
+
+.guru-logout {
+    width: 100%;
+    height: 38px;
+    border: 0;
+    background: transparent;
+    color: #667085;
+    text-align: left;
+    padding: 0 11px;
+    cursor: pointer
+}
+
+.guru-main {
+    min-width: 0
+}
+
+.guru-header {
+    height: 70px;
+    background: #fff;
+    border-bottom: 1px solid #edf0f4;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 28px
+}
+
+.guru-header-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px
+}
+
+.guru-header-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #e5efff;
+    color: #155eef;
+    display: grid;
+    place-items: center;
+    font-weight: 700
+}
+
+.guru-content {
+    padding: 28px
+}
+
+.guru-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 22px
+}
+
+.guru-title-row h1 {
+    margin: 0;
+    font-size: 28px
+}
+
+.guru-title-row p {
+    margin: 7px 0 0;
+    color: #667085;
+    font-size: 13px
+}
+
+.guru-primary {
+    border: 0;
+    border-radius: 8px;
+    background: #155eef;
+    color: #fff;
+    height: 42px;
+    padding: 0 16px;
+    font-weight: 700;
+    cursor: pointer
+}
+
+.guru-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px
+}
+
+.guru-stat,
+.guru-panel {
+    background: #fff;
+    border: 1px solid #e6eaf0;
+    border-radius: 12px
+}
+
+.guru-stat {
+    height: 118px;
+    padding: 20px 22px;
+    box-sizing: border-box
+}
+
+.guru-stat-label {
+    color: #667085;
+    font-size: 12px
+}
+
+.guru-stat-value {
+    margin-top: 8px;
+    font-size: 28px;
+    font-weight: 800;
+    color: #1d2939
+}
+
+.guru-stat-value.blue {
+    color: #155eef
+}
+
+.guru-stat-note {
+    margin-top: 7px;
+    color: #12b76a;
+    font-size: 11px
+}
+
+.guru-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(240px, .55fr);
+    gap: 16px
+}
+
+.guru-panel {
+    padding: 20px
+}
+
+.guru-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px
+}
+
+.guru-panel-head h2 {
+    margin: 0;
+    font-size: 16px
+}
+
+.guru-link {
+    border: 0;
+    background: none;
+    color: #155eef;
+    font-size: 12px;
+    cursor: pointer
+}
+
+.guru-course-list {
+    display: grid;
+    gap: 10px
+}
+
+.guru-course {
+    border: 1px solid #e7eaef;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: 42px 1fr auto;
+    align-items: center;
+    gap: 12px
+}
+
+.guru-course-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 9px;
+    background: #eef4ff;
+    color: #155eef;
+    display: grid;
+    place-items: center;
+    font-weight: 800
+}
+
+.guru-course:nth-child(2) .guru-course-icon {
+    background: #f3efff;
+    color: #7f56d9
+}
+
+.guru-course strong {
+    display: block;
+    font-size: 13px
+}
+
+.guru-course small {
+    display: block;
+    color: #98a2b3;
+    margin-top: 5px;
+    font-size: 10px
+}
+
+.guru-course-status {
+    text-align: right
+}
+
+.guru-course-status strong {
+    font-size: 11px;
+    color: #175cd3
+}
+
+.guru-progress {
+    width: 120px;
+    height: 6px;
+    background: #e9edf4;
+    border-radius: 99px;
+    margin-top: 7px;
+    overflow: hidden
+}
+
+.guru-progress div {
+    height: 100%;
+    background: #155eef;
+    border-radius: 99px
+}
+
+.guru-schedule {
+    display: grid;
+    gap: 12px
+}
+
+.guru-schedule-item {
+    display: grid;
+    grid-template-columns: 54px 4px 1fr;
+    gap: 12px;
+    min-height: 54px
+}
+
+.guru-time {
+    font-size: 11px;
+    color: #667085
+}
+
+.guru-line {
+    border-radius: 99px;
+    background: #155eef
+}
+
+.guru-schedule-item:nth-child(2) .guru-line {
+    background: #7f56d9
+}
+
+.guru-schedule-item:nth-child(3) .guru-line {
+    background: #12b76a
+}
+
+.guru-schedule-info strong {
+    display: block;
+    font-size: 12px
+}
+
+.guru-schedule-info small {
+    display: block;
+    color: #98a2b3;
+    margin-top: 5px;
+    font-size: 10px
+}
+
+.guru-bottom {
+    margin-top: 16px
+}
+
+.guru-activity {
+    display: flex;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f0f2f5
+}
+
+.guru-activity:last-child {
+    border-bottom: 0
+}
+
+.guru-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #155eef;
+    margin-top: 5px
+}
+
+.guru-activity strong {
+    display: block;
+    font-size: 12px
+}
+
+.guru-activity small {
+    display: block;
+    color: #98a2b3;
+    margin-top: 4px;
+    font-size: 10px
+}
+
+.guru-mobile-menu {
+    display: none
+}
+
+@media(max-width:900px) {
+    .guru-shell {
+        grid-template-columns: 76px 1fr
+    }
+
+    .guru-brand div:last-child,
+    .guru-nav span:last-child,
+    .guru-user-mini div:last-child,
+    .guru-logout span {
+        display: none
+    }
+
+    .guru-sidebar {
+        padding: 18px 10px
+    }
+
+    .guru-brand {
+        justify-content: center;
+        padding: 0
+    }
+
+    .guru-nav button {
+        justify-content: center;
+        padding: 0
+    }
+
+    .guru-sidebar-bottom {
+        display: flex;
+        flex-direction: column
+    }
+
+    .guru-user-mini {
+        justify-content: center
+    }
+
+    .guru-logout {
+        text-align: center
+    }
+
+    .guru-grid {
+        grid-template-columns: 1fr
+    }
+
+    .guru-stats {
+        grid-template-columns: repeat(3, 1fr)
+    }
+}
+
+@media(max-width:640px) {
+    .guru-shell {
+        display: block
+    }
+
+    .guru-sidebar {
+        display: none
+    }
+
+    .guru-header {
+        height: 60px
+    }
+
+    .guru-content {
+        padding: 18px
+    }
+
+    .guru-title-row h1 {
+        font-size: 22px
+    }
+
+    .guru-primary {
+        font-size: 12px
+    }
+
+    .guru-stats {
+        grid-template-columns: 1fr
+    }
+
+    .guru-course {
+        grid-template-columns: 42px 1fr
+    }
+
+    .guru-course-status {
+        grid-column: 2
+    }
+
+    .guru-progress {
+        width: 100%
+    }
+}
