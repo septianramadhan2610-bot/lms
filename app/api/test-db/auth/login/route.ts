@@ -17,17 +17,6 @@ export async function POST(request: Request) {
         const password = body.password;
         const role = body.role;
 
-        console.log("DATA DARI LOGIN:", {
-            emailOrUsername,
-            password,
-            role,
-        });
-        console.log("DATA DARI LOGIN:", {
-            emailOrUsername,
-            password,
-            role,
-        });
-
         if (!emailOrUsername || !password) {
             return NextResponse.json(
                 {

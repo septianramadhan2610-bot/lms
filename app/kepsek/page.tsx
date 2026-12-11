@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./kepsek.css";
+import "./kepsek-data.css";
 
 const menu = ["Dashboard", "Data Master", "Kurikulum", "Laporan", "Pengaturan"];
+const dataCategories = ["Siswa", "Guru", "Kelas", "Mata Pelajaran"] as const;
+type DataCategory = (typeof dataCategories)[number];
+type MasterRecord = { id: string; name: string; detail: string; status: string };
 
 const icons: Record<string, string> = {
   Dashboard: "▦",
@@ -15,6 +19,63 @@ const icons: Record<string, string> = {
 
 export default function KepsekPage() {
   const [active, setActive] = useState("Dashboard");
+  const [masterCategory, setMasterCategory] = useState<DataCategory>("Siswa");
+  const [masterRecords, setMasterRecords] = useState<MasterRecord[]>([]);
+  const [schoolCounts, setSchoolCounts] = useState({ students: 0, teachers: 0, classes: 0 });
+  const [masterLoading, setMasterLoading] = useState(false);
+  const [masterError, setMasterError] = useState("");
+
+  useEffect(() => {
+    if (active !== "Dashboard" && active !== "Data Master") return;
+    let cancelled = false;
+
+    async function loadSchoolData() {
+      try {
+        setMasterLoading(true);
+        setMasterError("");
+        const [studentResponse, teacherResponse, classResponse, selectedResponse] = await Promise.all([
+          fetch("/api/admin/data-master?category=Siswa", { cache: "no-store" }),
+          fetch("/api/admin/data-master?category=Guru", { cache: "no-store" }),
+          fetch("/api/admin/data-master?category=Kelas", { cache: "no-store" }),
+          fetch(`/api/admin/data-master?category=${encodeURIComponent(masterCategory)}`, { cache: "no-store" }),
+        ]);
+        const [studentResult, teacherResult, classResult, selectedResult] = await Promise.all([
+          studentResponse.json(),
+          teacherResponse.json(),
+          classResponse.json(),
+          selectedResponse.json(),
+        ]);
+        if ([studentResponse, teacherResponse, classResponse, selectedResponse].some((response) => !response.ok)
+          || [studentResult, teacherResult, classResult, selectedResult].some((result) => !result.success || !Array.isArray(result.data))) {
+          throw new Error("Gagal memuat data sekolah dari Data Master.");
+        }
+        if (cancelled) return;
+        const countActive = (items: Array<{ status: string }>) => items.filter((item) => item.status === "Aktif").length;
+        setSchoolCounts({
+          students: countActive(studentResult.data),
+          teachers: countActive(teacherResult.data),
+          classes: countActive(classResult.data),
+        });
+        setMasterRecords(selectedResult.data.map((item: { _id: string; name: string; detail: string; status: string }) => ({
+          id: item._id,
+          name: item.name,
+          detail: item.detail,
+          status: item.status,
+        })));
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Load Principal School Data Error:", error);
+        setMasterError(error instanceof Error ? error.message : "Gagal memuat data sekolah.");
+      } finally {
+        if (!cancelled) setMasterLoading(false);
+      }
+    }
+
+    loadSchoolData();
+    return () => { cancelled = true; };
+  }, [active, masterCategory]);
+
+  const activeMasterCount = useMemo(() => masterRecords.filter((record) => record.status === "Aktif").length, [masterRecords]);
 
   function logout() {
     window.location.href = "/login";
@@ -84,18 +145,18 @@ export default function KepsekPage() {
               <div className="kepsek-kpi-grid">
                 <article className="kepsek-kpi blue">
                   <div className="kepsek-kpi-icon">♙</div>
-                  <div className="kepsek-kpi-content"><div><span>Presensi Siswa</span><b>94.2%</b></div><small>+1.2% dari kemarin</small></div>
-                  <div className="kepsek-progress"><i style={{ width: "94.2%" }} /></div>
+                  <div className="kepsek-kpi-content"><div><span>Siswa Aktif</span><b>{masterLoading ? "—" : schoolCounts.students}</b></div><small>Data Master sekolah</small></div>
+                  <div className="kepsek-progress"><i style={{ width: `${Math.min(schoolCounts.students, 100)}%` }} /></div>
                 </article>
                 <article className="kepsek-kpi purple">
                   <div className="kepsek-kpi-icon">◎</div>
-                  <div className="kepsek-kpi-content"><div><span>Rata-rata UN</span><b>86.5</b></div><small>Target: 85.0%</small></div>
-                  <div className="kepsek-progress"><i style={{ width: "86.5%" }} /></div>
+                  <div className="kepsek-kpi-content"><div><span>Guru Aktif</span><b>{masterLoading ? "—" : schoolCounts.teachers}</b></div><small>Data Master sekolah</small></div>
+                  <div className="kepsek-progress"><i style={{ width: `${Math.min(schoolCounts.teachers, 100)}%` }} /></div>
                 </article>
                 <article className="kepsek-kpi teal">
                   <div className="kepsek-kpi-icon">▤</div>
-                  <div className="kepsek-kpi-content"><div><span>Materi Selesai</span><b>78%</b></div><small>Semester Ganjil</small></div>
-                  <div className="kepsek-progress"><i style={{ width: "78%" }} /></div>
+                  <div className="kepsek-kpi-content"><div><span>Kelas Aktif</span><b>{masterLoading ? "—" : schoolCounts.classes}</b></div><small>Data Master sekolah</small></div>
+                  <div className="kepsek-progress"><i style={{ width: `${Math.min(schoolCounts.classes, 100)}%` }} /></div>
                 </article>
               </div>
 
@@ -141,6 +202,29 @@ export default function KepsekPage() {
                 <p>Sebanyak 58 siswa masih dalam proses kelengkapan dokumen admin semester ini.</p>
               </section>
             </>
+          ) : active === "Data Master" ? (
+            <section className="kepsek-panel">
+              <div className="kepsek-panel-head">
+                <div><h2>Data Master Sekolah</h2><p>Data bersama yang digunakan Administrator, Guru, dan Siswa.</p></div>
+                <strong>{masterLoading ? "…" : `${activeMasterCount} aktif`}</strong>
+              </div>
+              <nav className="kepsek-master-tabs" aria-label="Kategori Data Master">
+                {dataCategories.map((category) => (
+                  <button type="button" className={masterCategory === category ? "active" : ""} key={category} onClick={() => setMasterCategory(category)}>{category}</button>
+                ))}
+              </nav>
+              {masterError && <p className="kepsek-master-error" role="alert">{masterError}</p>}
+              <div className="kepsek-master-table">
+                <div className="kepsek-master-row heading"><b>Nama</b><b>{masterCategory === "Siswa" ? "Kelas" : masterCategory === "Guru" ? "Mata Pelajaran" : masterCategory === "Kelas" ? "Wali Kelas" : "Kode Mapel"}</b><b>Status</b></div>
+                {masterRecords.map((record) => (
+                  <div className="kepsek-master-row" key={record.id}>
+                    <b>{record.name}</b><span>{record.detail || "—"}</span><span className={record.status === "Aktif" ? "active" : "inactive"}>{record.status}</span>
+                  </div>
+                ))}
+                {!masterLoading && !masterError && masterRecords.length === 0 && <p className="kepsek-master-empty">Belum ada data pada kategori ini.</p>}
+                {masterLoading && <p className="kepsek-master-empty">Memuat data sekolah…</p>}
+              </div>
+            </section>
           ) : (
             <section className="kepsek-panel kepsek-placeholder">
               <div className="kepsek-placeholder-icon">{icons[active]}</div>

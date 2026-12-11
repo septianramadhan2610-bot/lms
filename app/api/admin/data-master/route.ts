@@ -1,5 +1,6 @@
 
 import DataMaster from "../../../../models/DataMaster";
+import User from "../../../../models/User";
 import mongoose from "mongoose";
 import { connectDB } from "../../../../lib/mongodb";
 // GET: Mengambil data dari MongoDB
@@ -141,6 +142,17 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const previousData = await DataMaster.findById(id);
+    if (!previousData) {
+      return Response.json(
+        {
+          success: false,
+          message: "Data tidak ditemukan",
+        },
+        { status: 404 }
+      );
+    }
+
     const updatedData = await DataMaster.findByIdAndUpdate(
       id,
       {
@@ -163,6 +175,46 @@ export async function PATCH(request: Request) {
         },
         { status: 404 }
       );
+    }
+
+    if (previousData.category === "Kelas" && updatedData.category === "Kelas" && updatedData.name !== previousData.name) {
+      await Promise.all([
+        DataMaster.updateMany(
+          { category: "Siswa", classId: updatedData._id },
+          { $set: { detail: updatedData.name } }
+        ),
+        DataMaster.updateMany(
+          { category: "Siswa", classId: { $exists: false }, detail: previousData.name },
+          { $set: { detail: updatedData.name, classId: updatedData._id } }
+        ),
+        User.updateMany(
+          { role: "MURID", classId: updatedData._id },
+          { $set: { className: updatedData.name } }
+        ),
+        User.updateMany(
+          { role: "MURID", classId: { $exists: false }, className: previousData.name },
+          { $set: { classId: updatedData._id, className: updatedData.name } }
+        ),
+      ]);
+    }
+
+    if (updatedData.category === "Siswa" && updatedData.accountId) {
+      const classroom = await DataMaster.findOne({
+        category: "Kelas",
+        name: updatedData.detail,
+        status: "Aktif",
+      }).select("_id name");
+      await User.updateOne(
+        { _id: updatedData.accountId, role: "MURID" },
+        classroom
+          ? { $set: { name: updatedData.name, className: classroom.name, classId: classroom._id } }
+          : { $set: { name: updatedData.name, className: updatedData.detail }, $unset: { classId: 1 } }
+      );
+      if (classroom) {
+        await DataMaster.updateOne({ _id: updatedData._id }, { $set: { classId: classroom._id } });
+      } else {
+        await DataMaster.updateOne({ _id: updatedData._id }, { $unset: { classId: 1 } });
+      }
     }
 
     return Response.json({
@@ -199,6 +251,26 @@ export async function DELETE(request: Request) {
         },
         { status: 400 }
       );
+    }
+
+    const dataToDelete = await DataMaster.findById(id);
+    if (dataToDelete?.category === "Kelas") {
+      const [student, account] = await Promise.all([
+        DataMaster.findOne({
+          category: "Siswa",
+          $or: [{ classId: dataToDelete._id }, { detail: dataToDelete.name }],
+        }).select("_id"),
+        User.findOne({
+          role: "MURID",
+          $or: [{ classId: dataToDelete._id }, { className: dataToDelete.name }],
+        }).select("_id"),
+      ]);
+      if (student || account) {
+        return Response.json({
+          success: false,
+          message: "Kelas tidak dapat dihapus karena masih digunakan siswa.",
+        }, { status: 409 });
+      }
     }
 
     const deletedData = await DataMaster.findByIdAndDelete(id);

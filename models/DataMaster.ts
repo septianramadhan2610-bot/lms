@@ -11,6 +11,8 @@ export interface IDataMaster extends Document {
   name: string;
   detail: string;
   status: "Aktif" | "Nonaktif";
+  accountId?: mongoose.Types.ObjectId;
+  classId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,11 +42,22 @@ const DataMasterSchema = new Schema<IDataMaster>(
       enum: ["Aktif", "Nonaktif"],
       default: "Aktif",
     },
+    accountId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      sparse: true,
+    },
+    classId: {
+      type: Schema.Types.ObjectId,
+      ref: "DataMaster",
+    },
   },
   {
     timestamps: true,
   }
 );
+
+DataMasterSchema.index({ accountId: 1 }, { unique: true, sparse: true });
 
 const DataMaster: Model<IDataMaster> =
   (mongoose.models.DataMaster as Model<IDataMaster>) ||

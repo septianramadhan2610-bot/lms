@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -11,6 +11,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  clearAdminActivities,
+  readAdminActivities,
+  recordAdminActivity,
+  type AdminActivity,
+} from "../../lib/admin-activity";
 import "./admin.css";
 
 type Page =
@@ -411,10 +417,100 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
 }
 
 function DataMaster() {
+  const [masterCounts, setMasterCounts] = useState<Record<string, number> | null>(null);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickAddLoading, setQuickAddLoading] = useState(false);
+  const [quickAddForm, setQuickAddForm] = useState({
+    category: "Siswa",
+    name: "",
+    detail: "",
+    status: "Aktif",
+  });
+  const quickAddDetailLabels: Record<string, string> = {
+    Siswa: "Kelas",
+    Guru: "Mata Pelajaran",
+    Kelas: "Wali Kelas",
+    "Mata Pelajaran": "Kode Mata Pelajaran",
+  };
+
+  useEffect(() => {
+    async function loadMasterCounts() {
+      try {
+        const response = await fetch("/api/admin/data-master");
+        const result = await response.json();
+
+        if (!response.ok || !result.success || !Array.isArray(result.data)) {
+          throw new Error(result.message || "Gagal mengambil jumlah data master");
+        }
+
+        const counts: Record<string, number> = {
+          Siswa: 0,
+          Guru: 0,
+          Kelas: 0,
+          "Mata Pelajaran": 0,
+        };
+
+        for (const item of result.data as Array<{ category?: string }>) {
+          if (item.category && Object.hasOwn(counts, item.category)) {
+            counts[item.category] += 1;
+          }
+        }
+        setMasterCounts(counts);
+      } catch (error) {
+        console.error("Load Master Counts Error:", error);
+        alert(error instanceof Error ? error.message : "Gagal mengambil jumlah data master");
+      }
+    }
+
+    loadMasterCounts();
+  }, []);
+
+  async function handleQuickAdd(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    try {
+      setQuickAddLoading(true);
+      const response = await fetch("/api/admin/data-master", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(quickAddForm),
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Gagal menambahkan data");
+      }
+
+      setMasterCounts((counts) => ({
+        Siswa: counts?.Siswa ?? 0,
+        Guru: counts?.Guru ?? 0,
+        Kelas: counts?.Kelas ?? 0,
+        "Mata Pelajaran": counts?.["Mata Pelajaran"] ?? 0,
+        [quickAddForm.category]: (counts?.[quickAddForm.category] ?? 0) + 1,
+      }));
+      recordAdminActivity(
+        "Data master ditambahkan",
+        `${quickAddForm.category}: ${quickAddForm.name.trim()}`
+      );
+      setShowQuickAdd(false);
+      setQuickAddForm({
+        category: "Siswa",
+        name: "",
+        detail: "",
+        status: "Aktif",
+      });
+      alert("Data berhasil ditambahkan.");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Gagal menambahkan data");
+    } finally {
+      setQuickAddLoading(false);
+    }
+  }
+
   const cards = [
     {
       name: "Guru",
-      count: "124",
+      category: "Guru",
       note: "+ 3 dari bulan lalu",
       icon: "♙",
       tone: "purple",
@@ -422,7 +518,7 @@ function DataMaster() {
     },
     {
       name: "Murid",
-      count: "2,840",
+      category: "Siswa",
       note: "+ 42 registrasi",
       icon: "♧",
       tone: "violet",
@@ -430,7 +526,7 @@ function DataMaster() {
     },
     {
       name: "Kelas",
-      count: "86",
+      category: "Kelas",
       note: "All rooms allocated",
       icon: "▣",
       tone: "teal",
@@ -438,7 +534,7 @@ function DataMaster() {
     },
     {
       name: "Mapel",
-      count: "42",
+      category: "Mata Pelajaran",
       note: "4 pending review",
       icon: "▤",
       tone: "blue",
@@ -455,7 +551,7 @@ function DataMaster() {
           <div className="cn-action-row">
             <button
               className="cn-button primary"
-              onClick={() => alert("Hubungkan ke form tambah data.")}
+              onClick={() => setShowQuickAdd(true)}
             >
               ＋ Quick Add
             </button>
@@ -489,15 +585,20 @@ function DataMaster() {
             </div>
 
             <h3>{c.name}</h3>
-            <strong>{c.count}</strong>
+            <strong>
+              {masterCounts ? masterCounts[c.category].toLocaleString("id-ID") : "—"}
+            </strong>
             <small>{c.note}</small>
 
             <button
-              onClick={() =>
-                alert(
-                  `Halaman pengelolaan ${c.name} akan dihubungkan ke modul CRUD.`
-                )
-              }
+              onClick={() => {
+                const category = c.name === "Murid"
+                  ? "Siswa"
+                  : c.name === "Mapel"
+                    ? "Mata Pelajaran"
+                    : c.name;
+                window.location.href = `/admin/data-master?category=${encodeURIComponent(category)}`;
+              }}
             >
               {c.button} →
             </button>
@@ -550,6 +651,100 @@ function DataMaster() {
           ))}
         </div>
       </section>
+
+      {showQuickAdd && (
+        <div
+          className="cn-admin-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !quickAddLoading) {
+              setShowQuickAdd(false);
+            }
+          }}
+        >
+          <form className="cn-admin-modal" onSubmit={handleQuickAdd}>
+            <div className="cn-panel-head">
+              <div>
+                <h2>Quick Add Data</h2>
+                <p>Tambahkan data tanpa meninggalkan halaman ini.</p>
+              </div>
+              <button
+                type="button"
+                className="cn-admin-modal-close"
+                onClick={() => setShowQuickAdd(false)}
+                disabled={quickAddLoading}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="cn-admin-modal-grid">
+              <label>
+                KATEGORI
+                <select
+                  value={quickAddForm.category}
+                  onChange={(event) =>
+                    setQuickAddForm({
+                      ...quickAddForm,
+                      category: event.target.value,
+                      detail: "",
+                    })
+                  }
+                >
+                  {Object.keys(quickAddDetailLabels).map((category) => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                NAMA {quickAddForm.category.toUpperCase()}
+                <input
+                  value={quickAddForm.name}
+                  onChange={(event) =>
+                    setQuickAddForm({ ...quickAddForm, name: event.target.value })
+                  }
+                  required
+                />
+              </label>
+              <label>
+                {quickAddDetailLabels[quickAddForm.category].toUpperCase()}
+                <input
+                  value={quickAddForm.detail}
+                  onChange={(event) =>
+                    setQuickAddForm({ ...quickAddForm, detail: event.target.value })
+                  }
+                  required
+                />
+              </label>
+              <label>
+                STATUS
+                <select
+                  value={quickAddForm.status}
+                  onChange={(event) =>
+                    setQuickAddForm({ ...quickAddForm, status: event.target.value })
+                  }
+                >
+                  <option value="Aktif">Aktif</option>
+                  <option value="Nonaktif">Nonaktif</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="cn-admin-modal-actions">
+              <button
+                type="button"
+                className="cn-button light"
+                onClick={() => setShowQuickAdd(false)}
+                disabled={quickAddLoading}
+              >
+                Batal
+              </button>
+              <button type="submit" className="cn-button primary" disabled={quickAddLoading}>
+                {quickAddLoading ? "Menyimpan..." : "Simpan Data"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }
@@ -909,104 +1104,441 @@ function Reports() {
 }
 
 function Settings() {
-  const [school, setSchool] = useState(
-    "EduWorld International Academy"
+  const [activeSettings, setActiveSettings] = useState(() =>
+    typeof window !== "undefined" && window.location.hash === "#pengaturan-peran"
+      ? "Peran & Izin"
+      : "Profil Sekolah"
   );
+  const [school, setSchool] = useState("EduWorld International Academy");
   const [id, setId] = useState("SDA-2024-ADMIN");
-  const [address, setAddress] = useState(
-    "124 Academic Way, North District, Silicon Valley, CA 94025"
-  );
+  const [address, setAddress] = useState("124 Academic Way, North District, Silicon Valley, CA 94025");
   const [saved, setSaved] = useState(false);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [notificationSettings, setNotificationSettings] = useState({
+    email: true,
+    system: true,
+    attendance: true,
+    registration: true,
+  });
+  const [notificationSaved, setNotificationSaved] = useState(false);
+  const [adminActivities, setAdminActivities] = useState<AdminActivity[]>([]);
+  const [managedRole, setManagedRole] = useState<"ADMIN" | "GURU">("ADMIN");
+  const [admins, setAdmins] = useState<Array<{ _id: string; name: string; username: string; email: string }>>([]);
+  const [loadingAdmins, setLoadingAdmins] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [editingAdmin, setEditingAdmin] = useState<string | null>(null);
+  const [adminForm, setAdminForm] = useState({ name: "", username: "", email: "", password: "" });
+
+  useEffect(() => {
+    const savedProfile = window.localStorage.getItem("citra-negara-profile");
+    if (savedProfile) {
+      try {
+        const profile = JSON.parse(savedProfile);
+        setSchool(profile.school || "EduWorld International Academy");
+        setId(profile.id || "SDA-2024-ADMIN");
+        setAddress(profile.address || "124 Academic Way, North District, Silicon Valley, CA 94025");
+        setLogoPreview(profile.logo || null);
+      } catch {
+        window.localStorage.removeItem("citra-negara-profile");
+      }
+    }
+    const savedNotifications = window.localStorage.getItem("citra-negara-notifications");
+    if (savedNotifications) {
+      try {
+        setNotificationSettings({
+          email: true,
+          system: true,
+          attendance: true,
+          registration: true,
+          ...JSON.parse(savedNotifications),
+        });
+      } catch (error) {
+        console.error("Load Notification Settings Error:", error);
+      }
+    }
+
+    const syncSettingsHash = () => {
+      if (window.location.hash === "#pengaturan-peran") {
+        setActiveSettings("Peran & Izin");
+      }
+    };
+
+    syncSettingsHash();
+    window.addEventListener("hashchange", syncSettingsHash);
+    return () => window.removeEventListener("hashchange", syncSettingsHash);
+  }, []);
+
+  function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/png", "image/jpeg", "image/svg+xml"];
+    if (!allowedTypes.includes(file.type)) {
+      alert("Logo harus berformat PNG, JPG, atau SVG.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      alert("Ukuran logo maksimal 2 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setLogoPreview(String(reader.result));
+      setSaved(false);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeLogo() {
+    setLogoPreview(null);
+    setSaved(false);
+  }
+
+  function saveProfile() {
+    window.localStorage.setItem(
+      "citra-negara-profile",
+      JSON.stringify({ school, id, address, logo: logoPreview })
+    );
+    setSaved(true);
+    recordAdminActivity("Profil sekolah diperbarui", school.trim() || "Profil institusi");
+  }
+
+  function saveNotificationSettings() {
+    try {
+      window.localStorage.setItem(
+        "citra-negara-notifications",
+        JSON.stringify(notificationSettings)
+      );
+      setNotificationSaved(true);
+    } catch (error) {
+      console.error("Save Notification Settings Error:", error);
+      alert("Pengaturan notifikasi tidak dapat disimpan di browser ini.");
+      return;
+    }
+  }
+
+  function clearActivityLogs() {
+    if (!window.confirm("Hapus semua log aktivitas yang tersimpan di browser ini?")) return;
+    try {
+      clearAdminActivities();
+      setAdminActivities([]);
+    } catch (error) {
+      console.error("Clear Admin Activities Error:", error);
+      alert("Log aktivitas gagal dihapus.");
+    }
+  }
+
+  async function loadAdmins() {
+    try {
+      setLoadingAdmins(true);
+      const response = await fetch(`/api/admin/users?role=${managedRole}`);
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || `Gagal mengambil data ${managedRole === "ADMIN" ? "administrator" : "guru"}`);
+      setAdmins(result.data);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Gagal mengambil data administrator");
+    } finally {
+      setLoadingAdmins(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activeSettings === "Peran & Izin") {
+      setAdmins([]);
+      loadAdmins();
+    }
+    if (activeSettings === "Log Sistem") setAdminActivities(readAdminActivities());
+  }, [activeSettings, managedRole]);
+
+  function openAddAdmin() {
+    setEditingAdmin(null);
+    setAdminForm({ name: "", username: "", email: "", password: "" });
+    setShowAdminModal(true);
+  }
+
+  function openEditAdmin(admin: { _id: string; name: string; username: string; email: string }) {
+    setEditingAdmin(admin._id);
+    setAdminForm({ name: admin.name, username: admin.username, email: admin.email, password: "" });
+    setShowAdminModal(true);
+  }
+
+  async function saveAdmin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!adminForm.name.trim() || !adminForm.username.trim() || !adminForm.email.trim()) {
+      alert("Nama, username, dan email wajib diisi!");
+      return;
+    }
+    if (!editingAdmin && adminForm.password.length < 6) {
+      alert("Password minimal 6 karakter!");
+      return;
+    }
+
+    try {
+      setLoadingAdmins(true);
+      const response = await fetch("/api/admin/users", {
+        method: editingAdmin ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingAdmin
+          ? { id: editingAdmin, ...adminForm, role: managedRole }
+          : { ...adminForm, role: managedRole }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || `Gagal menyimpan ${managedRole === "ADMIN" ? "administrator" : "guru"}`);
+
+      if (editingAdmin) {
+        setAdmins((items) => items.map((item) => item._id === editingAdmin ? result.data : item));
+        recordAdminActivity(`${managedRole === "ADMIN" ? "Administrator" : "Guru"} diperbarui`, adminForm.name.trim());
+      } else {
+        setAdmins((items) => [result.data, ...items]);
+        recordAdminActivity(`${managedRole === "ADMIN" ? "Administrator" : "Guru"} ditambahkan`, adminForm.name.trim());
+      }
+      setShowAdminModal(false);
+      alert(result.message);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Gagal menyimpan administrator");
+    } finally {
+      setLoadingAdmins(false);
+    }
+  }
+
+  async function deleteAdmin(admin: { _id: string; name: string }) {
+    const roleLabel = managedRole === "ADMIN" ? "administrator" : "guru";
+    if (!window.confirm(`Hapus ${roleLabel} ${admin.name}?`)) return;
+    try {
+      setLoadingAdmins(true);
+      const response = await fetch(`/api/admin/users?id=${encodeURIComponent(admin._id)}&role=${managedRole}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || `Gagal menghapus ${roleLabel}`);
+      setAdmins((items) => items.filter((item) => item._id !== admin._id));
+      recordAdminActivity(`${managedRole === "ADMIN" ? "Administrator" : "Guru"} dihapus`, admin.name);
+      alert(result.message);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Gagal menghapus administrator");
+    } finally {
+      setLoadingAdmins(false);
+    }
+  }
 
   return (
     <>
-      <SectionHeading
-        title="Pengaturan Sistem"
-        subtitle="Konfigurasi parameter institusi dan kontrol administrasi untuk lembaga."
-      />
+      <SectionHeading title="Pengaturan Sistem" subtitle="Konfigurasi parameter institusi dan kontrol administrasi untuk lembaga." />
 
       <div className="cn-settings-layout">
         <aside className="cn-settings-menu">
           <h3>Pengaturan</h3>
-
-          {["Profil Sekolah", "Peran & Izin", "Notifikasi", "Log Sistem"].map(
-            (x, i) => (
-              <button
-                className={i === 0 ? "selected" : ""}
-                key={x}
-              >
-                {["♙", "♧", "♢", "▤"][i]} {x}
-              </button>
-            )
-          )}
+          {["Profil Sekolah", "Peran & Izin", "Notifikasi", "Log Sistem"].map((name, i) => (
+            <button
+              className={activeSettings === name ? "selected" : ""}
+              key={name}
+              onClick={() => {
+                setActiveSettings(name);
+                if (name === "Peran & Izin") {
+                  window.history.replaceState(null, "", "/admin#pengaturan-peran");
+                } else if (window.location.hash === "#pengaturan-peran") {
+                  window.history.replaceState(null, "", "/admin#pengaturan");
+                }
+              }}
+            >
+              {["♙", "♧", "♢", "▤"][i]} {name}
+            </button>
+          ))}
         </aside>
 
-        <section className="cn-panel cn-settings-form">
-          <div className="cn-panel-head">
-            <div>
-              <h2>Identitas Institusi</h2>
-              <p>Informasi utama lembaga pendidikan</p>
+        {activeSettings === "Profil Sekolah" ? (
+          <section className="cn-panel cn-settings-form">
+            <div className="cn-panel-head"><div><h2>Identitas Institusi</h2><p>Informasi utama lembaga pendidikan</p></div></div>
+            <div className="cn-form-grid">
+              <label>NAMA SEKOLAH<input value={school} onChange={(e) => { setSchool(e.target.value); setSaved(false); }} /></label>
+              <label>ID INSTITUSI<input value={id} onChange={(e) => { setId(e.target.value); setSaved(false); }} /></label>
+              <label className="wide">ALAMAT<input value={address} onChange={(e) => { setAddress(e.target.value); setSaved(false); }} /></label>
             </div>
-          </div>
-
-          <div className="cn-form-grid">
-            <label>
-              NAMA SEKOLAH
+            <div className="cn-branding">
+              <b>Branding</b>
+              <p>Unggah logo resmi sekolah Anda. Ukuran yang direkomendasikan adalah 512x512px (PNG, JPG, atau SVG, maksimal 2 MB).</p>
               <input
-                value={school}
-                onChange={(e) => {
-                  setSchool(e.target.value);
-                  setSaved(false);
-                }}
+                id="school-logo-upload"
+                type="file"
+                accept="image/png,image/jpeg,image/svg+xml"
+                hidden
+                onChange={handleLogoUpload}
               />
-            </label>
+              <div className="cn-logo-preview">
+                {logoPreview ? <img src={logoPreview} alt="Logo sekolah" /> : <span>C</span>}
+              </div>
+              <button
+                type="button"
+                className="cn-button light"
+                onClick={() => document.getElementById("school-logo-upload")?.click()}
+              >
+                Unggah
+              </button>
+              <button type="button" className="cn-button danger" onClick={removeLogo} disabled={!logoPreview}>Hapus</button>
+            </div>
+            <div className="cn-form-footer">
+              <span className={saved ? "cn-saved" : ""}>{saved ? "Perubahan tersimpan (demo)." : ""}</span>
+              <button className="cn-button primary" onClick={saveProfile}>Simpan Perubahan Profil</button>
+            </div>
+          </section>
+        ) : activeSettings === "Peran & Izin" ? (
+          <section className="cn-panel cn-settings-form">
+            <div className="cn-panel-head">
+              <div>
+                <h2>{managedRole === "ADMIN" ? "Administrator" : "Guru"}</h2>
+                <p>Kelola akun dengan peran {managedRole === "ADMIN" ? "administrator" : "guru"}.</p>
+              </div>
+              <button className="cn-button primary" onClick={openAddAdmin}>
+                + Tambah {managedRole === "ADMIN" ? "Admin" : "Guru"}
+              </button>
+            </div>
 
-            <label>
-              ID INSTITUSI
-              <input
-                value={id}
-                onChange={(e) => {
-                  setId(e.target.value);
-                  setSaved(false);
-                }}
-              />
-            </label>
+            <div className="cn-role-tabs" role="tablist" aria-label="Pilih role pengguna">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={managedRole === "ADMIN"}
+                className={managedRole === "ADMIN" ? "selected" : ""}
+                onClick={() => setManagedRole("ADMIN")}
+              >
+                Administrator
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={managedRole === "GURU"}
+                className={managedRole === "GURU" ? "selected" : ""}
+                onClick={() => setManagedRole("GURU")}
+              >
+                Guru
+              </button>
+            </div>
 
-            <label className="wide">
-              ALAMAT
-              <input
-                value={address}
-                onChange={(e) => {
-                  setAddress(e.target.value);
-                  setSaved(false);
-                }}
-              />
-            </label>
-          </div>
+            {loadingAdmins && admins.length === 0 ? (
+              <p className="cn-admin-empty">Memuat data {managedRole === "ADMIN" ? "administrator" : "guru"}...</p>
+            ) : (
+              <div className="cn-table-scroll cn-admin-table">
+                <table className="cn-table">
+                  <thead><tr><th>Nama</th><th>Username</th><th>Email</th><th>Peran</th><th>Aksi</th></tr></thead>
+                  <tbody>
+                    {admins.map((admin) => (
+                      <tr key={admin._id}>
+                        <td><b>{admin.name}</b></td><td>{admin.username}</td><td>{admin.email}</td>
+                        <td><span className="cn-role-badge">{managedRole}</span></td>
+                        <td>
+                          <button className="cn-table-action" title="Edit" onClick={() => openEditAdmin(admin)}>✎</button>
+                          <button className="cn-table-action cn-delete-action" title="Hapus" onClick={() => deleteAdmin(admin)}>⌫</button>
+                        </td>
+                      </tr>
+                    ))}
+                    {admins.length === 0 && <tr><td colSpan={5} className="cn-admin-empty">Belum ada akun {managedRole === "ADMIN" ? "administrator" : "guru"}.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-          <div className="cn-branding">
-            <b>Branding</b>
-            <p>
-              Unggah logo resmi sekolah Anda. Ukuran yang direkomendasikan
-              adalah 512x512px (format PNG atau SVG).
-            </p>
-            <div className="cn-logo-preview">C</div>
-            <button className="cn-button light">Unggah</button>
-            <button className="cn-button danger">Hapus</button>
-          </div>
+            {showAdminModal && (
+              <div className="cn-admin-modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdminModal(false); }}>
+                <form className="cn-admin-modal" onSubmit={saveAdmin}>
+                  <div className="cn-panel-head"><div><h2>{editingAdmin ? `Edit ${managedRole === "ADMIN" ? "Administrator" : "Guru"}` : `Tambah ${managedRole === "ADMIN" ? "Administrator" : "Guru"}`}</h2><p>{editingAdmin ? "Perbarui data akun" : "Buat akun baru"}</p></div><button type="button" className="cn-admin-modal-close" onClick={() => setShowAdminModal(false)}>×</button></div>
+                  <div className="cn-admin-modal-grid">
+                    <label>NAMA LENGKAP<input value={adminForm.name} onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })} required /></label>
+                    <label>USERNAME<input value={adminForm.username} onChange={(e) => setAdminForm({ ...adminForm, username: e.target.value })} required /></label>
+                    <label>EMAIL<input type="email" value={adminForm.email} onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })} required /></label>
+                    <label>PASSWORD{editingAdmin ? " (kosongkan jika tidak diubah)" : ""}<input type="password" minLength={editingAdmin ? undefined : 6} value={adminForm.password} onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })} required={!editingAdmin} /></label>
+                  </div>
+                  <div className="cn-admin-modal-actions"><button type="button" className="cn-button light" onClick={() => setShowAdminModal(false)}>Batal</button><button type="submit" className="cn-button primary" disabled={loadingAdmins}>{loadingAdmins ? "Menyimpan..." : "Simpan"}</button></div>
+                </form>
+              </div>
+            )}
+          </section>
+        ) : activeSettings === "Notifikasi" ? (
+          <section className="cn-panel cn-settings-form">
+            <div className="cn-panel-head">
+              <div>
+                <h2>Preferensi Notifikasi</h2>
+                <p>Pilih jenis pemberitahuan yang ingin ditampilkan oleh sistem.</p>
+              </div>
+            </div>
 
-          <div className="cn-form-footer">
-            <span className={saved ? "cn-saved" : ""}>
-              {saved ? "Perubahan tersimpan (demo)." : ""}
-            </span>
-            <button
-              className="cn-button primary"
-              onClick={() => setSaved(true)}
-            >
-              Simpan Perubahan Profil
-            </button>
-          </div>
-        </section>
+            <div className="cn-notification-options">
+              {([
+                ["system", "Notifikasi dalam aplikasi", "Pemberitahuan umum dari sistem."],
+                ["email", "Notifikasi email", "Preferensi untuk pemberitahuan melalui email."],
+                ["attendance", "Kehadiran", "Pembaruan dan ringkasan kehadiran."],
+                ["registration", "Pendaftaran baru", "Pemberitahuan saat ada pendaftaran baru."],
+              ] as const).map(([key, title, description]) => (
+                <label className="cn-notification-option" key={key}>
+                  <span>
+                    <b>{title}</b>
+                    <small>{description}</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={notificationSettings[key]}
+                    onChange={(event) => {
+                      setNotificationSettings((settings) => ({
+                        ...settings,
+                        [key]: event.target.checked,
+                      }));
+                      setNotificationSaved(false);
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="cn-form-footer">
+              <span className={notificationSaved ? "cn-saved" : ""}>
+                {notificationSaved ? "Preferensi tersimpan di browser ini." : ""}
+              </span>
+              <button className="cn-button primary" onClick={saveNotificationSettings}>
+                Simpan Preferensi
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="cn-panel cn-settings-form">
+            <div className="cn-panel-head">
+              <div>
+                <h2>Log Sistem</h2>
+                <p>Aktivitas perubahan dari browser ini, maksimal 200 catatan.</p>
+              </div>
+              <button
+                className="cn-button light"
+                onClick={clearActivityLogs}
+                disabled={adminActivities.length === 0}
+              >
+                Hapus Log
+              </button>
+            </div>
+            <div className="cn-table-scroll cn-admin-table">
+              <table className="cn-table">
+                <thead>
+                  <tr><th>Waktu</th><th>Aktivitas</th><th>Detail</th></tr>
+                </thead>
+                <tbody>
+                  {adminActivities.map((activity) => (
+                    <tr key={activity.id}>
+                      <td>{new Date(activity.createdAt).toLocaleString("id-ID")}</td>
+                      <td><b>{activity.action}</b></td>
+                      <td>{activity.detail}</td>
+                    </tr>
+                  ))}
+                  {adminActivities.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="cn-admin-empty">
+                        Belum ada aktivitas tercatat. Aktivitas baru akan muncul setelah perubahan dilakukan di browser ini.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </div>
     </>
   );
@@ -1014,6 +1546,32 @@ function Settings() {
 
 export default function AdminPage() {
   const [active, setActive] = useState<Page>("Dashboard");
+
+  useEffect(() => {
+    const syncHash = () => {
+      if (window.location.hash === "#pengaturan-peran" || window.location.hash === "#pengaturan") {
+        setActive("Pengaturan");
+      } else if (window.location.hash === "#data-master") {
+        setActive("Data Master");
+      } else if (window.location.hash === "#kurikulum") {
+        setActive("Kurikulum");
+      } else if (window.location.hash === "#laporan") {
+        setActive("Laporan");
+      }
+    };
+
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  const changePage = (page: Page) => {
+    setActive(page);
+    const hash = page === "Dashboard"
+      ? ""
+      : `#${page.toLowerCase().replace(/ & /g, "-").replace(/ /g, "-")}`;
+    window.history.replaceState(null, "", `${window.location.pathname}${hash}`);
+  };
 
   const page = useMemo(() => {
     switch (active) {
@@ -1026,13 +1584,13 @@ export default function AdminPage() {
       case "Pengaturan":
         return <Settings />;
       default:
-        return <Dashboard go={setActive} />;
+        return <Dashboard go={changePage} />;
     }
   }, [active]);
 
   return (
     <div className="cn-app">
-      <Sidebar active={active} onChange={setActive} />
+      <Sidebar active={active} onChange={changePage} />
 
       <main className="cn-main">
         <Header title={active} />

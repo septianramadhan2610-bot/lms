@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { recordAdminActivity } from "../../../lib/admin-activity";
 import "../admin.css";
 import "./data-master.css";
 
@@ -56,6 +57,19 @@ export default function DataMasterPage() {
     "Kelas",
     "Mata Pelajaran",
   ];
+
+  useEffect(() => {
+    const requestedCategory = new URLSearchParams(window.location.search).get("category");
+
+    if (
+      requestedCategory === "Siswa" ||
+      requestedCategory === "Guru" ||
+      requestedCategory === "Kelas" ||
+      requestedCategory === "Mata Pelajaran"
+    ) {
+      setCategory(requestedCategory);
+    }
+  }, []);
 
   // MENGAMBIL DATA DARI MONGODB
   useEffect(() => {
@@ -139,6 +153,7 @@ export default function DataMasterPage() {
 
   // HAPUS DATA DARI MONGODB
   async function handleDelete(id: string) {
+    const deletedItem = currentData.find((item) => item.id === id);
     const confirmed = window.confirm(
       "Apakah kamu yakin ingin menghapus data ini?"
     );
@@ -167,6 +182,10 @@ export default function DataMasterPage() {
           (item) => item.id !== id
         ),
       }));
+      recordAdminActivity(
+        "Data master dihapus",
+        `${category}: ${deletedItem?.name || id}`
+      );
 
       alert("Data berhasil dihapus!");
     } catch (error) {
@@ -238,6 +257,10 @@ export default function DataMasterPage() {
             item.id === editingId ? savedItem : item
           ),
         }));
+        recordAdminActivity(
+          "Data master diperbarui",
+          `${category}: ${savedItem.name}`
+        );
 
         alert("Data berhasil diperbarui!");
       } else {
@@ -245,6 +268,10 @@ export default function DataMasterPage() {
           ...previous,
           [category]: [savedItem, ...previous[category]],
         }));
+        recordAdminActivity(
+          "Data master ditambahkan",
+          `${category}: ${savedItem.name}`
+        );
 
         alert("Data berhasil ditambahkan!");
       }
@@ -299,7 +326,7 @@ export default function DataMasterPage() {
           </Link>
 
           <Link
-            href="/admin/kurikulum"
+            href="/admin#kurikulum"
             className="cn-nav-item"
           >
             <span className="cn-icon">▤</span>
@@ -307,7 +334,7 @@ export default function DataMasterPage() {
           </Link>
 
           <Link
-            href="/admin/laporan"
+            href="/admin#laporan"
             className="cn-nav-item"
           >
             <span className="cn-icon">▥</span>
@@ -315,7 +342,7 @@ export default function DataMasterPage() {
           </Link>
 
           <Link
-            href="/admin/pengaturan"
+            href="/admin#pengaturan-peran"
             className="cn-nav-item"
           >
             <span className="cn-icon">⚙</span>

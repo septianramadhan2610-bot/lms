@@ -1,0 +1,58 @@
+.kur-master-panel .kur-panel-head > div > p {
+    margin: 6px 0 0;
+    color: #777987;
+    font-size: 11px
+}
+
+.kur-master-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 18px 0
+}
+
+.kur-master-tabs button {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 7px;
+    background: #fff;
+    color: #55576a;
+    font: 500 11px Inter, Arial, sans-serif;
+    cursor: pointer
+}
+
+.kur-master-tabs button.active {
+    border-color: #155eef;
+    background: #155eef;
+    color: #fff
+}
+
+.kur-master-row {
+    grid-template-columns: minmax(150px, 1fr) minmax(140px, 1fr) 100px
+}
+
+.kur-master-row em {
+    width: max-content;
+    font-style: normal
+}
+
+.kur-master-error,
+.kur-master-empty {
+    padding: 20px 10px;
+    color: #777987;
+    font-size: 12px;
+    text-align: center
+}
+
+.kur-master-error {
+    color: #b42318
+}
+
+@media(max-width: 700px) {
+    .kur-master-row {
+        grid-template-columns: minmax(90px, 1fr) minmax(90px, 1fr) 65px;
+        gap: 6px;
+        font-size: 9px
+    }
+}

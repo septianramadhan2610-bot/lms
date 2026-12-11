@@ -6,6 +6,9 @@ export interface IUser extends Document {
   email: string;
   password: string;
   role: "ADMIN" | "GURU" | "MURID" | "KURIKULUM" | "KEPSEK";
+  phone?: string;
+  classId?: mongoose.Types.ObjectId;
+  className?: string;
 }
 
 const UserSchema = new Schema<IUser>(
@@ -47,6 +50,18 @@ const UserSchema = new Schema<IUser>(
         "KEPSEK",
       ],
       default: "MURID",
+    },
+    phone: {
+      type: String,
+      trim: true,
+    },
+    classId: {
+      type: Schema.Types.ObjectId,
+      ref: "DataMaster",
+    },
+    className: {
+      type: String,
+      trim: true,
     },
   },
   {

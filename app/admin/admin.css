@@ -1263,6 +1263,18 @@
   font-size: 24px;
   font-weight: 800;
   margin: 10px 0;
+  overflow: hidden;
+}
+
+.cn-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cn-branding .cn-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .cn-branding .cn-button {
@@ -1280,6 +1292,153 @@
 .cn-form-footer .cn-saved {
   font-size: 8px;
   color: #25a477;
+}
+
+.cn-notification-options {
+  margin-top: 16px;
+  border-top: 1px solid #f0f0f4;
+}
+
+.cn-notification-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 2px;
+  border-bottom: 1px solid #f0f0f4;
+  cursor: pointer;
+}
+
+.cn-notification-option b,
+.cn-notification-option small {
+  display: block;
+}
+
+.cn-notification-option b {
+  color: #565768;
+  font-size: 10px;
+}
+
+.cn-notification-option small {
+  margin-top: 4px;
+  color: #999aa7;
+  font-size: 8px;
+}
+
+.cn-notification-option input {
+  width: 16px;
+  height: 16px;
+  accent-color: #9146f5;
+  cursor: pointer;
+}
+
+.cn-admin-table { margin-top: 14px; }
+
+.cn-role-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+  border-bottom: 1px solid #eeeeF4;
+}
+
+.cn-role-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 9px 12px;
+  color: #777987;
+  font: 9px Inter;
+  cursor: pointer;
+}
+
+.cn-role-tabs button.selected {
+  border-bottom-color: #9146f5;
+  color: #9146f5;
+  font-weight: 600;
+}
+
+.cn-role-badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: #f2e9ff;
+  color: #8342df;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.cn-delete-action { color: #dc4d64 !important; }
+
+.cn-admin-empty {
+  text-align: center;
+  padding: 24px 8px !important;
+  color: #999aa7;
+}
+
+.cn-admin-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(35, 35, 48, 0.35);
+  padding: 20px;
+}
+
+.cn-admin-modal {
+  width: min(520px, 100%);
+  background: #fff;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 18px 50px rgba(33, 33, 45, 0.18);
+}
+
+.cn-admin-modal-close {
+  border: 0;
+  background: transparent;
+  color: #777987;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.cn-admin-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.cn-admin-modal-grid label {
+  font-size: 8px;
+  color: #888a98;
+  font-weight: 600;
+}
+
+.cn-admin-modal-grid input,
+.cn-admin-modal-grid select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid #e9e9f0;
+  border-radius: 5px;
+  padding: 9px;
+  font: 9px Inter;
+  color: #5e5f6e;
+  outline: none;
+}
+
+.cn-admin-modal-grid input:focus,
+.cn-admin-modal-grid select:focus { border-color: #a978f3; }
+
+.cn-admin-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+@media (max-width: 600px) {
+  .cn-admin-modal-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 1000px) {

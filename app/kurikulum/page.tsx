@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./kurikulum.css";
+import "./kurikulum-data.css";
 
 type KurikulumPage = "Dashboard" | "Data Master" | "Kurikulum" | "Laporan" | "Pengaturan";
+const dataCategories = ["Siswa", "Guru", "Kelas", "Mata Pelajaran"] as const;
+type DataCategory = (typeof dataCategories)[number];
+type MasterRecord = { id: string; name: string; detail: string; status: string };
 
 const menu: KurikulumPage[] = ["Dashboard", "Data Master", "Kurikulum", "Laporan", "Pengaturan"];
 const icons: Record<KurikulumPage, string> = {
@@ -18,6 +22,56 @@ const assessments = [
 
 export default function KurikulumPage() {
   const [active, setActive] = useState<KurikulumPage>("Dashboard");
+  const [dataCategory, setDataCategory] = useState<DataCategory>("Siswa");
+  const [masterRecords, setMasterRecords] = useState<MasterRecord[]>([]);
+  const [dataCounts, setDataCounts] = useState({ students: 0, teachers: 0, classes: 0, subjects: 0 });
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState("");
+
+  useEffect(() => {
+    if (active !== "Dashboard" && active !== "Data Master") return;
+    let cancelled = false;
+
+    async function loadMasterData() {
+      try {
+        setDataLoading(true);
+        setDataError("");
+        const responses = await Promise.all(dataCategories.map((category) =>
+          fetch(`/api/admin/data-master?category=${encodeURIComponent(category)}`, { cache: "no-store" })
+        ));
+        const results = await Promise.all(responses.map((response) => response.json()));
+        if (responses.some((response) => !response.ok)
+          || results.some((result) => !result.success || !Array.isArray(result.data))) {
+          throw new Error("Gagal memuat Data Master sekolah.");
+        }
+        if (cancelled) return;
+        const records = Object.fromEntries(dataCategories.map((category, index) => [category, results[index].data])) as Record<DataCategory, Array<{ _id: string; name: string; detail: string; status: string }>>;
+        const countActive = (items: Array<{ status: string }>) => items.filter((item) => item.status === "Aktif").length;
+        setDataCounts({
+          students: countActive(records.Siswa),
+          teachers: countActive(records.Guru),
+          classes: countActive(records.Kelas),
+          subjects: countActive(records["Mata Pelajaran"]),
+        });
+        const selected = records[dataCategory].map((item) => ({
+          id: item._id,
+          name: item.name,
+          detail: item.detail,
+          status: item.status,
+        }));
+        setMasterRecords(selected);
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Load Curriculum Master Data Error:", error);
+        setDataError(error instanceof Error ? error.message : "Gagal memuat Data Master sekolah.");
+      } finally {
+        if (!cancelled) setDataLoading(false);
+      }
+    }
+
+    loadMasterData();
+    return () => { cancelled = true; };
+  }, [active, dataCategory]);
 
   return (
     <main className="kur-app">
@@ -57,17 +111,17 @@ export default function KurikulumPage() {
                   <div><strong>82%</strong><small>▲ +4%</small></div>
                   <p>Progress kurikulum semester ini<br />melampaui target rata-rata periode.</p>
                 </article>
-                <article className="kur-stat"><span>♙</span><p>Total Guru</p><strong>142</strong></article>
-                <article className="kur-stat"><span>♧</span><p>Total Siswa</p><strong>2,410</strong></article>
-                <article className="kur-stat"><span>▣</span><p>Kelas Aktif</p><strong>84</strong></article>
-                <article className="kur-stat"><span>▤</span><p>Mata Pelajaran</p><strong>36</strong></article>
+                <article className="kur-stat"><span>♙</span><p>Total Guru</p><strong>{dataLoading ? "—" : dataCounts.teachers}</strong></article>
+                <article className="kur-stat"><span>♧</span><p>Total Siswa</p><strong>{dataLoading ? "—" : dataCounts.students}</strong></article>
+                <article className="kur-stat"><span>▣</span><p>Kelas Aktif</p><strong>{dataLoading ? "—" : dataCounts.classes}</strong></article>
+                <article className="kur-stat"><span>▤</span><p>Mata Pelajaran</p><strong>{dataLoading ? "—" : dataCounts.subjects}</strong></article>
               </div>
 
               <div className="kur-dashboard-grid">
                 <section className="kur-panel assessment">
                   <div className="kur-panel-head"><h2>▥&nbsp; Assessment Progress</h2><button>Lihat Detail</button></div>
                   <div className="kur-assessment-head"><span>KATEGORI PENILAIAN</span><span>PENCAPAIAN</span><span>STATUS</span><span>AKSI</span></div>
-                  {assessments.map(([name, progress, average, status, tone]) => (
+                  {assessments.map(([name, progress, , status, tone]) => (
                     <div className="kur-assessment-row" key={name}>
                       <div><strong>{name}</strong><small>Mingguan & Harian</small></div>
                       <div className="kur-progress-line"><i style={{ width: progress }} /></div>
@@ -111,7 +165,15 @@ export default function KurikulumPage() {
               <div className="kur-settings-grid"><section className="kur-panel"><h2>Profil Akun</h2><div className="kur-settings-profile"><div>JD</div><div><b>Dr. Jane Doe, M.Ed.</b><small>jane.doe@citrasekolah.id</small></div></div><button className="kur-full-button">Edit Profil Lengkap</button></section><section className="kur-panel"><h2>Academic Structure</h2><label>Tahun Akademik<select><option>2023/2024</option><option>2024/2025</option></select></label><label>Status Semester<button className="kur-toggle on"><i /></button></label><h3>GRADING SCALE DEFINITIONS</h3><div className="kur-grades"><div><b>A</b><span>90 - 100</span><em>Sangat Baik</em></div><div><b>B</b><span>80 - 89</span><em>Baik</em></div><div><b>C</b><span>70 - 79</span><em>Cukup</em></div></div></section><section className="kur-panel kur-security"><h2>Security & Access</h2><div><p><b>Two-Factor Authentication</b><small>Aktifkan verifikasi tambahan.</small></p><button>Enable 2FA</button></div><div><p><b>Change Password</b><small>Perbarui kata sandi.</small></p><button>Update Key</button></div></section></div>
             </>
           ) : active === "Data Master" ? (
-            <section className="kur-placeholder"><div className="kur-placeholder-icon">▣</div><h1>Data Master</h1><p>Kelola guru, siswa, kelas, dan mata pelajaran.</p><button className="kur-button" onClick={() => setActive("Dashboard")}>Kembali ke Dashboard</button></section>
+            <section className="kur-panel kur-master-panel">
+              <div className="kur-panel-head"><div><h2>Data Master Sekolah</h2><p>Data kelas dan siswa yang dipakai bersama seluruh role.</p></div><b>{dataLoading ? "…" : `${masterRecords.filter((record) => record.status === "Aktif").length} aktif`}</b></div>
+              <div className="kur-master-tabs">{dataCategories.map((category) => <button type="button" className={dataCategory === category ? "active" : ""} key={category} onClick={() => setDataCategory(category)}>{category}</button>)}</div>
+              {dataError && <p className="kur-master-error" role="alert">{dataError}</p>}
+              <div className="kur-report-head kur-master-row"><span>Nama</span><span>{dataCategory === "Siswa" ? "Kelas" : dataCategory === "Guru" ? "Mata Pelajaran" : dataCategory === "Kelas" ? "Wali Kelas" : "Kode Mapel"}</span><span>Status</span></div>
+              {masterRecords.map((record) => <div className="kur-report-row kur-master-row" key={record.id}><b>{record.name}</b><span>{record.detail || "—"}</span><em className={record.status === "Aktif" ? "green" : "orange"}>{record.status}</em></div>)}
+              {dataLoading && <p className="kur-master-empty">Memuat Data Master…</p>}
+              {!dataLoading && !dataError && masterRecords.length === 0 && <p className="kur-master-empty">Belum ada data pada kategori ini.</p>}
+            </section>
           ) : (
             <section className="kur-placeholder"><div className="kur-placeholder-icon">▤</div><h1>Manajemen Kurikulum</h1><p>Kelola RPP, silabus, modul, dan struktur mata pelajaran.</p><button className="kur-button" onClick={() => setActive("Dashboard")}>Kembali ke Dashboard</button></section>
           )}

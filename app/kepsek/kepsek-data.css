@@ -1,0 +1,85 @@
+.kepsek-master-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px
+}
+
+.kepsek-master-tabs button {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 7px;
+    background: #fff;
+    color: #55576a;
+    cursor: pointer
+}
+
+.kepsek-master-tabs button.active {
+    border-color: #155eef;
+    background: #155eef;
+    color: #fff
+}
+
+.kepsek-master-row {
+    min-height: 46px;
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(140px, 1fr) 100px;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+    border-bottom: 1px solid #f0f0f4;
+    color: #55576a;
+    font-size: 12px
+}
+
+.kepsek-master-row.heading {
+    min-height: 36px;
+    border-radius: 5px;
+    background: #fafaff;
+    color: #777987;
+    font-size: 10px
+}
+
+.kepsek-master-row > b:first-child {
+    color: #25243a
+}
+
+.kepsek-master-row > span:last-child {
+    color: #168e65
+}
+
+.kepsek-master-row > span:last-child.inactive {
+    color: #df6262
+}
+
+.kepsek-master-empty,
+.kepsek-master-error {
+    padding: 22px 12px;
+    color: #777987;
+    font-size: 12px;
+    text-align: center
+}
+
+.kepsek-master-error {
+    color: #b42318
+}
+
+.kepsek-panel-head > div > p {
+    margin: 6px 0 0;
+    color: #777987;
+    font-size: 11px
+}
+
+@media(max-width: 600px) {
+    .kepsek-master-row {
+        grid-template-columns: minmax(95px, 1fr) minmax(95px, 1fr) 65px;
+        gap: 6px;
+        padding: 0 7px;
+        font-size: 10px
+    }
+
+    .kepsek-master-row.heading {
+        font-size: 9px
+    }
+}
