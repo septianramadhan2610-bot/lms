@@ -1877,6 +1877,9 @@
     justify-content: space-between;
     gap: 16px
 }
+.gm-heading-buttons { display: flex; align-items: center; gap: 10px }
+.gm-secondary-action { min-height: 40px; padding: 0 14px; border: 1px solid #b9c8dc; border-radius: 7px; background: #fff; color: #355b7e; font-size: 11px; font-weight: 700; cursor: pointer }
+.gm-modal textarea { min-height: 96px; resize: vertical; padding-top: 10px }
 
 .gm-master-summary {
     display: grid;
@@ -2145,6 +2148,7 @@
 .gm-profile-fields label.full { grid-column: 1 / -1 }
 .gm-profile-fields input,
 .gm-modal input,
+.gm-modal textarea,
 .gm-form-grid input,
 .gm-form-grid select,
 .gm-modal select { width: 100%; min-height: 42px; box-sizing: border-box; padding: 0 12px; border: 1px solid #c9d2e3; border-radius: 7px; background: #f2f3f5; color: #343a46; font: 12px Arial, Helvetica, sans-serif }

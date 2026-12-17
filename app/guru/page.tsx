@@ -20,6 +20,7 @@ type Material = {
   fileName: string;
 };
 type Grade = { id: number; name: string; task: number; uts: number; uas: number };
+type Assignment = { id: string; subject: string; title: string; description: string; status: "Belum Dikumpulkan"; due: string; kind: "TUGAS"; classroom: string };
 
 const navigation: Array<{ name: GuruPage; icon: string }> = [
   { name: "Dashboard", icon: "▦" },
@@ -114,6 +115,10 @@ export default function GuruDashboard() {
   const [notifications, setNotifications] = useState({ tasks: true, curriculum: true });
   const [passwordDialog, setPasswordDialog] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState("");
+  const [assignmentModal, setAssignmentModal] = useState(false);
+  const [assignmentForm, setAssignmentForm] = useState({ title: "", subject: "", classroom: "", due: "", description: "" });
+  const [assignmentClasses, setAssignmentClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [assignmentClassesLoading, setAssignmentClassesLoading] = useState(false);
 
   useEffect(() => {
     setMaterials(readStoredMaterials());
@@ -291,6 +296,74 @@ export default function GuruDashboard() {
     persistMaterials(materials.filter((item) => item.id !== material.id));
   }
 
+  async function openAssignmentForm() {
+    setAssignmentForm({ title: "", subject: "", classroom: "Semua Kelas", due: "", description: "" });
+    setAssignmentModal(true);
+    await loadAssignmentClasses();
+  }
+
+  async function loadAssignmentClasses() {
+    try {
+      setAssignmentClassesLoading(true);
+      const response = await fetch("/api/admin/data-master?category=Kelas", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "Gagal memuat daftar kelas");
+      const activeClasses = (result.data as Array<{ _id: string; name: string; status: string }>)
+        .filter((item) => item.status === "Aktif")
+        .map((item) => ({ id: item._id, name: item.name }));
+      setAssignmentClasses(activeClasses);
+      setAssignmentForm((current) => ({
+        ...current,
+        classroom: current.classroom === "Semua Kelas" || activeClasses.some((item) => item.name === current.classroom)
+          ? current.classroom
+          : activeClasses[0]?.name || "Semua Kelas",
+      }));
+    } catch (error) {
+      console.error("Gagal memuat kelas untuk tugas:", error);
+      setAssignmentClasses([]);
+    } finally {
+      setAssignmentClassesLoading(false);
+    }
+  }
+
+  async function saveAssignment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const dueDate = new Date(`${assignmentForm.due}T23:59`);
+    const assignment: Assignment = {
+      id: `assignment-${Date.now()}`,
+      subject: assignmentForm.subject.trim().toUpperCase(),
+      title: assignmentForm.title.trim(),
+      description: assignmentForm.description.trim(),
+      status: "Belum Dikumpulkan",
+      due: Number.isNaN(dueDate.getTime())
+        ? assignmentForm.due
+        : new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(dueDate),
+      kind: "TUGAS",
+      classroom: assignmentForm.classroom.trim(),
+    };
+
+    try {
+      const response = await fetch("/api/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: assignment.title,
+          subject: assignment.subject,
+          classroom: assignment.classroom,
+          description: assignment.description,
+          dueDate: assignmentForm.due,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "Gagal mengirim tugas.");
+      setAssignmentModal(false);
+      alert(`Tugas "${assignment.title}" berhasil dikirim untuk ${assignment.classroom}.`);
+    } catch (error) {
+      console.error("Gagal mengirim tugas:", error);
+      alert(error instanceof Error ? error.message : "Tugas tidak dapat dikirim.");
+    }
+  }
+
   function saveAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -359,8 +432,12 @@ export default function GuruDashboard() {
     URL.revokeObjectURL(url);
   }
 
-  function logout() {
-    window.location.href = "/login";
+  async function logout() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      window.location.href = "/login";
+    }
   }
 
   const title = active === "Dashboard"
@@ -503,7 +580,7 @@ export default function GuruDashboard() {
 
           {active === "Curriculum" && (
             <>
-              <div className="gm-page-heading gm-heading-action"><div><h1>Manajemen Materi</h1><p>Kelola modul, video, dan dokumen pembelajaran kelas Anda.</p></div><button className="gm-primary" onClick={() => openMaterialForm()}>⇧ &nbsp;Upload Materi Baru</button></div>
+              <div className="gm-page-heading gm-heading-action"><div><h1>Manajemen Materi</h1><p>Kelola modul, video, dokumen, dan tugas pembelajaran kelas Anda.</p></div><div className="gm-heading-buttons"><button className="gm-secondary-action" onClick={openAssignmentForm}>＋ &nbsp;Buat Tugas</button><button className="gm-primary" onClick={() => openMaterialForm()}>⇧ &nbsp;Upload Materi Baru</button></div></div>
               <div className="gm-material-summary">
                 <article className="gm-summary-card gm-views-card"><small>Total Views</small><strong>{totalViews.toLocaleString("id-ID")}</strong><b>↗ Ringkasan seluruh materi</b></article>
                 <article className="gm-summary-card"><small>Materi Publish</small><strong>{publishedCount}</strong><i className="gm-summary-check">✓</i></article>
@@ -609,6 +686,29 @@ export default function GuruDashboard() {
             </div>
             <label>Pilih File<input type="file" accept=".pdf,.ppt,.pptx,.mp4,.mov" onChange={(event) => setMaterialForm({ ...materialForm, fileName: event.target.files?.[0]?.name ?? "" })} /><small>File saat ini dicatat di browser; upload server belum dikonfigurasi.</small></label>
             <footer><button type="button" className="secondary" onClick={() => setMaterialModal(false)}>Batal</button><button className="gm-primary">Simpan Materi</button></footer>
+          </form>
+        </div>
+      )}
+
+      {assignmentModal && (
+        <div className="gm-modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setAssignmentModal(false); }}>
+          <form className="gm-modal" onSubmit={saveAssignment}>
+            <header><h2>Buat &amp; Kirim Tugas</h2><button type="button" onClick={() => setAssignmentModal(false)}>×</button></header>
+            <label>Judul Tugas<input value={assignmentForm.title} onChange={(event) => setAssignmentForm({ ...assignmentForm, title: event.target.value })} required /></label>
+            <div className="gm-form-grid">
+              <label>Mata Pelajaran<input value={assignmentForm.subject} onChange={(event) => setAssignmentForm({ ...assignmentForm, subject: event.target.value })} placeholder="Contoh: Matematika" required /></label>
+              <label>Kelas
+                <select value={assignmentForm.classroom} onChange={(event) => setAssignmentForm({ ...assignmentForm, classroom: event.target.value })} required>
+                  <option value="" disabled>{assignmentClassesLoading ? "Memuat kelas..." : "Pilih kelas"}</option>
+                  <option value="Semua Kelas">Semua Kelas</option>
+                  {assignmentClasses.map((classroom) => <option key={classroom.id} value={classroom.name}>{classroom.name}</option>)}
+                </select>
+                {assignmentClasses.length === 0 && !assignmentClassesLoading && <small>Tugas dapat dikirim ke Semua Kelas sementara Data Master belum memiliki kelas.</small>}
+              </label>
+              <label>Tenggat Pengumpulan<input type="date" value={assignmentForm.due} onChange={(event) => setAssignmentForm({ ...assignmentForm, due: event.target.value })} required /></label>
+            </div>
+            <label>Instruksi Tugas<textarea value={assignmentForm.description} onChange={(event) => setAssignmentForm({ ...assignmentForm, description: event.target.value })} rows={4} placeholder="Tuliskan instruksi atau materi yang harus dikerjakan siswa..." required /></label>
+            <footer><button type="button" className="secondary" onClick={() => setAssignmentModal(false)}>Batal</button><button className="gm-primary">Kirim Tugas</button></footer>
           </form>
         </div>
       )}

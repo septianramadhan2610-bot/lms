@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
 import "./murid.css";
 
 type StudentPage = "Dashboard" | "Kelas Saya" | "Tugas & Ujian" | "Nilai Akademik" | "Pengaturan";
@@ -41,45 +42,6 @@ const subjects: Subject[] = [
   { name: "Bahasa Inggris", teacher: "Mr. David Smith", detail: "Kelas 10-A • Ruang Bahasa", progress: 92, color: "blue", icon: "◉" },
   { name: "Biologi", teacher: "Ibu Maria Ulfa", detail: "Kelas 10-A • Ruang Lab Biologi", progress: 45, color: "teal", icon: "♧" },
   { name: "Sejarah Indonesia", teacher: "Drs. Bambang H.", detail: "Kelas 10-A • Ruang A07", progress: 100, color: "teal", icon: "◷" },
-];
-
-const initialAssignments: Assignment[] = [
-  {
-    id: "assignment-1",
-    subject: "MATEMATIKA",
-    title: "Persamaan Kuadrat & Fungsi",
-    description: "Selesaikan soal latihan halaman 142-145 dan unggah dalam format PDF.",
-    status: "Belum Dikumpulkan",
-    due: "Sisa 5j 41m 59d",
-    kind: "TUGAS",
-  },
-  {
-    id: "assignment-2",
-    subject: "UJIAN AKHIR",
-    title: "Fisika: Termodinamika & Fluida",
-    description: "Ujian daring melalui portal pengawasan. Siapkan kartu ujian digital.",
-    status: "Mendatang",
-    due: "Selasa, 15 Des • 08:00 WIB",
-    kind: "UJIAN AKHIR",
-  },
-  {
-    id: "assignment-3",
-    subject: "B. INGGRIS",
-    title: "Essay: Global Connectivity",
-    description: "Telah dikumpulkan pada 9 Des 2026, 14:30 WIB.",
-    status: "Menunggu Nilai",
-    fileName: "essay_final_revisi.pdf",
-    kind: "TUGAS",
-  },
-  {
-    id: "assignment-4",
-    subject: "SEJARAH",
-    title: "Perang Dunia II: Dampak Global",
-    description: "Nilai Akhir:",
-    status: "Selesai",
-    score: "92/100",
-    kind: "TUGAS",
-  },
 ];
 
 const gradeRows = [
@@ -131,8 +93,12 @@ function readNotifications() {
 }
 
 export default function StudentDashboard() {
+  const router = useRouter();
   const [active, setActive] = useState<StudentPage>("Dashboard");
-  const [assignments, setAssignments] = useState(initialAssignments);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(false);
+  const [assignmentsError, setAssignmentsError] = useState("");
+  const [assignmentRefreshKey, setAssignmentRefreshKey] = useState(0);
   const [assignmentFilter, setAssignmentFilter] = useState<"Semua" | "Belum Selesai" | "Menunggu Nilai" | "Selesai">("Semua");
   const [notifications, setNotifications] = useState(() => readNotifications());
   const [profile, setProfile] = useState(() => readStoredProfile());
@@ -153,8 +119,13 @@ export default function StudentDashboard() {
     let cancelled = false;
     async function loadProfile() {
       try {
+        setProfileLoading(true);
         const response = await fetch("/api/murid/profile", { cache: "no-store" });
         const result = await response.json();
+        if (response.status === 401 || response.status === 403) {
+          router.replace("/login");
+          return;
+        }
         if (!response.ok || !result.success) throw new Error(result.message || "Gagal memuat profil siswa.");
         if (cancelled) return;
         setProfileAuthenticated(true);
@@ -170,11 +141,69 @@ export default function StudentDashboard() {
         console.error("Gagal memuat profil siswa:", error);
         setProfileAuthenticated(false);
         setProfileError(error instanceof Error ? error.message : "Gagal memuat profil siswa.");
+      } finally {
+        if (!cancelled) setProfileLoading(false);
       }
     }
     loadProfile();
     return () => { cancelled = true; };
-  }, []);
+  }, [router]);
+
+  useEffect(() => {
+    if (active !== "Tugas & Ujian") return;
+
+    let cancelled = false;
+
+    async function loadAssignments() {
+      try {
+        setAssignmentsLoading(true);
+        setAssignmentsError("");
+        const response = await fetch("/api/assignments", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || "Gagal memuat tugas.");
+        if (cancelled) return;
+
+        const serverAssignments: Assignment[] = (result.data as Array<{
+          _id: string;
+          subject: string;
+          title: string;
+          description: string;
+          dueDate: string;
+          submission?: { _id?: string; fileName: string; submittedAt: string } | null;
+        }>).map((item) => {
+          const due = new Date(item.dueDate);
+          return {
+            id: item._id,
+            subject: item.subject.toUpperCase(),
+            title: item.title,
+            description: item.submission ? "Jawaban sudah dikumpulkan. Menunggu pemeriksaan guru." : item.description,
+            status: item.submission ? "Menunggu Nilai" : "Belum Dikumpulkan",
+            fileName: item.submission?.fileName,
+            due: Number.isNaN(due.getTime())
+              ? "Belum ada tenggat"
+              : new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric" }).format(due),
+            kind: "TUGAS",
+          };
+        });
+        setAssignments(serverAssignments);
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Gagal memuat tugas dari guru:", error);
+          setAssignmentsError(error instanceof Error ? error.message : "Gagal memuat tugas dari guru.");
+        }
+      } finally {
+        if (!cancelled) setAssignmentsLoading(false);
+      }
+    }
+
+    const refreshOnFocus = () => { void loadAssignments(); };
+    void loadAssignments();
+    window.addEventListener("focus", refreshOnFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshOnFocus);
+    };
+  }, [active, assignmentRefreshKey]);
 
   useEffect(() => {
     if (active !== "Pengaturan") return;
@@ -221,8 +250,12 @@ export default function StudentDashboard() {
     return true;
   }), [assignments, assignmentFilter]);
 
-  function logout() {
-    window.location.href = "/login";
+  async function logout() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.replace("/login");
+    }
   }
 
   function updateNotifications(key: keyof typeof defaultNotifications, checked: boolean) {
@@ -258,7 +291,7 @@ export default function StudentDashboard() {
     }
   }
 
-  function handleAssignmentFile(event: ChangeEvent<HTMLInputElement>) {
+  async function handleAssignmentFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     const id = uploadTarget;
     if (!file || !id) return;
@@ -267,11 +300,34 @@ export default function StudentDashboard() {
       event.target.value = "";
       return;
     }
-    setAssignments((current) => current.map((assignment) => assignment.id === id
-      ? { ...assignment, status: "Menunggu Nilai", fileName: file.name, description: "Jawaban sudah dikumpulkan. Menunggu pemeriksaan guru." }
-      : assignment));
-    event.target.value = "";
-    setUploadTarget(null);
+
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      const response = await fetch(`/api/assignments/${encodeURIComponent(id)}/submissions`, {
+        method: "POST",
+        body: formData,
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Jawaban gagal dikirim.");
+      }
+
+      setAssignments((current) => current.map((assignment) => assignment.id === id
+        ? {
+            ...assignment,
+            status: "Menunggu Nilai",
+            fileName: result.data.fileName,
+            description: "Jawaban sudah dikumpulkan. Menunggu pemeriksaan guru.",
+          }
+        : assignment));
+      setUploadTarget(null);
+    } catch (error) {
+      console.error("Gagal mengirim jawaban tugas:", error);
+      window.alert(error instanceof Error ? error.message : "Jawaban gagal dikirim.");
+    } finally {
+      event.target.value = "";
+    }
   }
 
   function openUpload(id: string) {
@@ -298,6 +354,10 @@ export default function StudentDashboard() {
   }
 
   function renderDashboard() {
+    const pendingAssignments = assignments
+      .filter((assignment) => assignment.status === "Belum Dikumpulkan")
+      .slice(0, 2);
+
     return (
       <>
         <div className="murid-dashboard-heading">
@@ -322,8 +382,13 @@ export default function StudentDashboard() {
             <section>
               <div className="murid-section-heading"><h2>Tenggat Tugas</h2></div>
               <div className="murid-due-list">
-                <article><div><b>Tugas Logaritma</b><small className="urgent">Hari ini, 23:59</small></div><button onClick={() => openUpload("assignment-1")}>Upload</button></article>
-                <article><div><b>Laporan Lab Termodinamika</b><small>2 Hari lagi</small></div><button onClick={() => openUpload("assignment-2")}>Upload</button></article>
+                {pendingAssignments.map((assignment) => (
+                  <article key={assignment.id}>
+                    <div><b>{assignment.title}</b><small>{assignment.due || "Tenggat belum ditentukan"}</small></div>
+                    <button onClick={() => openUpload(assignment.id)}>Upload</button>
+                  </article>
+                ))}
+                {!pendingAssignments.length && <p>Belum ada tugas yang perlu dikumpulkan.</p>}
               </div>
             </section>
             <section>
@@ -357,7 +422,7 @@ export default function StudentDashboard() {
     return (
       <>
         <div className="murid-page-heading">
-          <div className="murid-eyebrow">Siswa <span>• Kelas 10-A</span></div>
+          <div className="murid-eyebrow">Siswa <span>• Kelas {profile.className || "Belum dipilih"}</span></div>
           <h1>Kelas Saya</h1>
           <p>Kelola materi dan pantau progres pembelajaran Anda di semester ini.</p>
         </div>
@@ -401,7 +466,10 @@ export default function StudentDashboard() {
       <>
         <div className="murid-page-heading murid-task-heading">
           <div><h1>Tugas &amp; Ujian</h1><p>Kelola tugas akademik dan jadwal ujianmu.</p></div>
-          <span className="murid-student-tag">Siswa</span>
+          <button type="button" className="murid-secondary-button" disabled={assignmentsLoading} onClick={() => setAssignmentRefreshKey((key) => key + 1)}>
+            {assignmentsLoading ? "Memuat..." : "Muat Ulang Tugas"}
+          </button>
+          <span className="murid-student-tag">Siswa • {profile.className || "Kelas belum dipilih"}</span>
         </div>
         <div className="murid-task-stats">
           <article><span className="blue">▣</span><small>Tugas Aktif</small><b>{assignments.filter((item) => item.status === "Belum Dikumpulkan").length}</b></article>
@@ -413,6 +481,8 @@ export default function StudentDashboard() {
           ))}
         </div>
         <section className="murid-assignment-list">
+          {assignmentsError && <p className="murid-no-assignments" role="alert">{assignmentsError} Coba muat ulang.</p>}
+          {assignmentsLoading && <p className="murid-no-assignments" role="status">Memuat tugas...</p>}
           {filteredAssignments.map((assignment) => (
             <article className="murid-assignment-card" key={assignment.id}>
               <header><span className={assignment.kind === "UJIAN AKHIR" ? "purple-text" : ""}>{assignment.subject}</span><b className={`murid-assignment-status ${assignment.status.toLowerCase().replaceAll(" ", "-")}`}>{assignment.status}</b></header>
@@ -425,7 +495,7 @@ export default function StudentDashboard() {
               {assignment.status === "Belum Dikumpulkan" && <button className="murid-upload-button" onClick={() => openUpload(assignment.id)}>⇧ &nbsp;Kirim Jawaban</button>}
             </article>
           ))}
-          {filteredAssignments.length === 0 && <p className="murid-no-assignments">Tidak ada tugas pada kategori ini.</p>}
+          {!assignmentsLoading && !assignmentsError && filteredAssignments.length === 0 && <p className="murid-no-assignments">Tidak ada tugas pada kategori ini.</p>}
         </section>
       </>
     );
